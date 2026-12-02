@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
       - name: Install Android SDK
         run: bash tools/setup-android-sdk.sh
       - name: Prepare release keystore
