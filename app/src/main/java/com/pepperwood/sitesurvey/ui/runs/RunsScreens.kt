@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,15 +67,16 @@ fun RunsScreen(contentPadding: PaddingValues, onOpen: (Long) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item { Text("Saved surveys stay on this phone.", style = MaterialTheme.typography.bodyMedium) }
+        item { Text("Runs", style = MaterialTheme.typography.headlineMedium) }
         items(runs, key = { it.id }) { run ->
-            Card(Modifier.fillMaxWidth().clickable { onOpen(run.id) }) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(run.name, style = MaterialTheme.typography.titleMedium)
-                    Text(formatTime(run.createdAtEpochMs))
-                    Text("${run.scanCount} scans · ${run.resultCount} results" + if (run.endedAtEpochMs == null) " · open" else "")
-                }
-            }
+            RunSummaryCard(
+                name = run.name,
+                time = formatTime(run.createdAtEpochMs),
+                scans = run.scanCount,
+                results = run.resultCount,
+                open = run.endedAtEpochMs == null,
+                onOpen = { onOpen(run.id) },
+            )
         }
     }
 }
@@ -134,7 +138,7 @@ fun RunDetailScreen(
             OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(threshold, { threshold = it }, label = { Text("Dead-zone threshold (dBm)") }, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { vm.save(name, notes, threshold.toIntOrNull() ?: -75) }) { Text("Save details") }
+            Button(onClick = { vm.save(name, notes, threshold.toIntOrNull() ?: -75) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Save details") }
             Text("CSV leaves position, noise, RTT, throughput, and ping empty until those are computed. RTT lab rows live in their own table.")
             Button(onClick = {
                 scope.launch {
@@ -150,13 +154,49 @@ fun RunDetailScreen(
                     }
                     context.startActivity(Intent.createChooser(send, "Export CSV"))
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Share CSV") }
-            OutlinedButton(onClick = { create.launch("pepperwood-run-$runId.csv") }, modifier = Modifier.fillMaxWidth()) {
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Share CSV") }
+            OutlinedButton(onClick = { create.launch("pepperwood-run-$runId.csv") }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text("Save CSV")
             }
-            OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) { Text("Delete run") }
+            OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Delete run") }
         }
         item { ReadingGroups(groups) }
+    }
+}
+
+@Composable
+fun RunSummaryCard(
+    name: String,
+    time: String,
+    scans: Int,
+    results: Int,
+    open: Boolean,
+    onOpen: () -> Unit,
+) {
+    Card(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(onClick = onOpen),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Row(
+            Modifier.padding(16.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                Text(
+                    "$scans",
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleMedium)
+                Text(time, style = MaterialTheme.typography.bodySmall)
+                Text("$results results", style = MaterialTheme.typography.labelLarge)
+            }
+            if (open) Text("Open", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 

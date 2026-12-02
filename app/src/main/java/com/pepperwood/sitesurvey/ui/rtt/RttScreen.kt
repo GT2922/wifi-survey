@@ -87,45 +87,62 @@ fun RttScreen(contentPadding: PaddingValues) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("RTT lab", style = MaterialTheme.typography.titleLarge)
-        Text(if (hardware) "Wi-Fi RTT hardware is present." else "This phone reports no Wi-Fi RTT hardware.")
-        Text(if (available) "Ranging is available now." else "Ranging is not available. Wi-Fi may be off.")
-        Text("Prior is range_true = 1.0 × measured − 2.4 m. Two gated captures at different distances refit a and b. Truth is the 3D slant (AP z and phone height, default 0.8 m seated). Bursts with fewer than 4 successes or SD above 1 m are dropped.")
-        status?.let { Text(it) }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text("RTT", style = MaterialTheme.typography.headlineMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = vm::scanAndSelect, enabled = !busy) { Text("Scan") }
-            Button(onClick = { vm.range(repeats, oneSided = false) }, enabled = !busy) { Text("Range 802.11mc") }
-        }
-        if (Build.VERSION.SDK_INT >= 31) {
-            Button(onClick = { vm.range(repeats, oneSided = true) }, enabled = !busy) { Text("One-sided range") }
-        }
-        Text("Repeats: $repeats. One-sided RTT does not remove the AP turnaround, so the distance can read hundreds of metres high.")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { if (repeats > 1) repeats -= 1 }) { Text("−") }
-            Button(onClick = { if (repeats < 30) repeats += 1 }) { Text("+") }
-        }
-        Text("${peers.count { it.mc }} of ${peers.size} BSSIDs advertise 802.11mc and are ranged.")
-        peers.forEach { peer ->
-            Text(
-                "${peer.apName ?: peer.ssid ?: "hidden"}  ${peer.bssid}  ${peer.rssi} dBm" +
-                    if (peer.mc) "  802.11mc" else "  no 802.11mc",
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodySmall,
+            com.pepperwood.sitesurvey.ui.components.StatusPill(
+                if (hardware) "Hardware" else "No hardware",
+                if (hardware) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                if (hardware) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+            )
+            com.pepperwood.sitesurvey.ui.components.StatusPill(
+                if (available) "Ready" else "Unavailable",
+                if (available) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer,
+                if (available) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+            )
+            com.pepperwood.sitesurvey.ui.components.StatusPill(
+                "${peers.count { it.mc }}/${peers.size} mc",
+                MaterialTheme.colorScheme.secondaryContainer,
+                MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
-        stats.forEach { stat ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stat.bssid, fontFamily = FontFamily.Monospace)
-                    Text("${stat.successes}/${stat.attempts} succeeded (${(stat.successRate * 100).toInt()}%)")
-                    stat.meanDistanceMm?.let { Text("Mean ${String.format(Locale.US, "%.2f m", it / 1000.0)}") }
-                    stat.sampleStdDevMm?.let { Text("SD ${String.format(Locale.US, "%.2f m", it / 1000.0)}") }
-                    stat.lastRssiDbm?.let { Text("RSSI $it dBm") }
-                    Text("Last ${stat.lastStatus}")
+        var notes by remember { mutableStateOf(false) }
+        androidx.compose.material3.OutlinedButton(onClick = { notes = !notes }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(if (notes) "Hide ranging notes" else "Ranging notes")
+        }
+        if (notes) {
+            Text("Prior is range_true = 1.0 × measured − 2.4 m. Two gated captures at different distances refit a and b. Truth is the 3D slant (AP z and phone height, default 0.8 m seated). Bursts with fewer than 4 successes or SD above 1 m are dropped. Repeats: $repeats. One-sided RTT does not remove the AP turnaround, so the distance can read hundreds of metres high.")
+        }
+        status?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = vm::scanAndSelect, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Scan") }
+            Button(onClick = { vm.range(repeats, oneSided = false) }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Range") }
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            Button(onClick = { vm.range(repeats, oneSided = true) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("One-sided range") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Button(onClick = { if (repeats > 1) repeats -= 1 }, modifier = Modifier.heightIn(min = 56.dp)) { Text("−") }
+            Text("$repeats repeats", style = MaterialTheme.typography.titleMedium)
+            Button(onClick = { if (repeats < 30) repeats += 1 }, modifier = Modifier.heightIn(min = 56.dp)) { Text("+") }
+        }
+        peers.forEach { peer ->
+            Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+                Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(peer.apName ?: peer.ssid ?: "Hidden", style = MaterialTheme.typography.titleMedium)
+                        com.pepperwood.sitesurvey.ui.components.StatusPill(
+                            if (peer.mc) "802.11mc" else "No mc",
+                            if (peer.mc) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            if (peer.mc) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(peer.bssid, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    }
+                    com.pepperwood.sitesurvey.ui.components.RssiGauge(peer.rssi, label = peer.apName ?: peer.bssid)
                 }
             }
         }
+        stats.forEach { stat -> RttStatCard(stat) }
         OutlinedTextField(
             phoneHeight,
             {
@@ -144,8 +161,23 @@ fun RttScreen(contentPadding: PaddingValues) {
                 )
             },
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
         ) { Text("Save calibration capture") }
+    }
+}
+
+@Composable
+fun RttStatCard(stat: com.pepperwood.sitesurvey.domain.rtt.RttStat) {
+    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stat.bssid, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleSmall)
+            Text("${(stat.successRate * 100).toInt()}%", style = MaterialTheme.typography.headlineSmall)
+            Text("${stat.successes}/${stat.attempts} succeeded")
+            stat.meanDistanceMm?.let { Text("Mean ${String.format(Locale.US, "%.2f m", it / 1000.0)}") }
+            stat.sampleStdDevMm?.let { Text("SD ${String.format(Locale.US, "%.2f m", it / 1000.0)}") }
+            stat.lastRssiDbm?.let { Text("RSSI $it dBm") }
+            Text("Last ${stat.lastStatus}")
+        }
     }
 }
 

@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -57,9 +59,10 @@ fun ApScreen(contentPadding: PaddingValues) {
         modifier = Modifier.fillMaxSize(),
     ) {
         item {
-            Text("Heights and positions are editable. x/y are approximate until the map is scaled.")
-            Button(onClick = { editing = blankDraft((aps.maxOfOrNull { it.sortOrder } ?: 0) + 1) }) { Text("Add AP") }
-            OutlinedButton(onClick = vm::restoreMissing) { Text("Add missing seeded APs") }
+            Text("Access points", style = MaterialTheme.typography.headlineMedium)
+            Text("Heights and positions stay editable. x/y stay approximate until the map is scaled.", style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = { editing = blankDraft((aps.maxOfOrNull { it.sortOrder } ?: 0) + 1) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Add AP") }
+            OutlinedButton(onClick = vm::restoreMissing, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Add missing seeded APs") }
         }
         if (draft != null) {
             item {
@@ -73,14 +76,31 @@ fun ApScreen(contentPadding: PaddingValues) {
             }
         }
         items(aps, key = { it.id }) { ap ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${ap.name} · ${ap.model}", style = MaterialTheme.typography.titleMedium)
-                    Text("${mountLabel(ap.mount)} · z ${ap.zM} m" + if (ap.positionConfirmed) " · marker confirmed" else " · marker unconfirmed")
+            Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        com.pepperwood.sitesurvey.ui.components.ApAvatar(ap.name)
+                        Column(Modifier.weight(1f)) {
+                            Text(ap.name, style = MaterialTheme.typography.titleMedium)
+                            Text(ap.model, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        com.pepperwood.sitesurvey.ui.components.StatusPill(
+                            "${mountLabel(ap.mount)} ${ap.zM} m",
+                            MaterialTheme.colorScheme.secondaryContainer,
+                            MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        com.pepperwood.sitesurvey.ui.components.StatusPill(
+                            if (ap.positionConfirmed) "Confirmed" else "Unconfirmed",
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                     Text(listOfNotNull(ap.bssid1, ap.bssid2, ap.bssid3).joinToString("  "), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                     if (ap.aliasBssids.isNotBlank()) Text("Alias ${ap.aliasBssids}", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                    Text(ap.notes, style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { editing = ap.toDraft() }) { Text("Edit") }
+                    if (ap.notes.isNotBlank()) Text(ap.notes, style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { editing = ap.toDraft() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Edit") }
                 }
             }
         }
@@ -114,8 +134,8 @@ private fun Editor(
             RowSwitch("Active", draft.active) { onChange(draft.copy(active = it)) }
             field("Notes", draft.notes) { onChange(draft.copy(notes = it)) }
             errors.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(onClick = { onSave(draft) }, enabled = errors.isEmpty()) { Text("Save") }
-            if (draft.id != 0L) OutlinedButton(onClick = { onDelete(draft) }) { Text("Delete") }
+            Button(onClick = { onSave(draft) }, enabled = errors.isEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Save") }
+            if (draft.id != 0L) OutlinedButton(onClick = { onDelete(draft) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Delete") }
         }
     }
 }

@@ -29,6 +29,12 @@ jobs:
           name: pepperwood-survey-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-screenshots
+          path: app/src/test/snapshots/images/*.png
+          if-no-files-found: error
       - name: Publish rolling debug APK
         if: github.event_name == 'push' && github.ref == 'refs/heads/cursor/wifi-survey-m1-a93c'
         env:

@@ -57,6 +57,9 @@ class SurveyViewModel(
     private val env = MutableStateFlow(environment.snapshot())
     val draftName = MutableStateFlow(defaultRunName(System.currentTimeMillis(), ZoneId.systemDefault()))
     private val ssids = MutableStateFlow<List<String>>(emptyList())
+    private val _rssiHistory = MutableStateFlow<Map<String, List<Int>>>(emptyMap())
+    val rssiHistory: StateFlow<Map<String, List<Int>>> = _rssiHistory
+    private var lastHistoryStamp: Long? = null
     private val _startRequests = MutableSharedFlow<Long>(extraBufferCapacity = 1)
     val startRequests = _startRequests
     private val _openRun = MutableSharedFlow<Long>(extraBufferCapacity = 1)
@@ -76,6 +79,21 @@ class SurveyViewModel(
 
     init {
         viewModelScope.launch { ssids.value = repository.expectedSsids() }
+        viewModelScope.launch {
+            @OptIn(ExperimentalCoroutinesApi::class)
+            session.state.flatMapLatest { state ->
+                if (state.runId == null) flowOf(LatestScan.empty()) else repository.observeLatest(state.runId)
+            }.collect { latest ->
+                val stamp = latest.timestampEpochMs ?: return@collect
+                if (stamp == lastHistoryStamp) return@collect
+                lastHistoryStamp = stamp
+                val next = _rssiHistory.value.toMutableMap()
+                latest.readings.forEach { row ->
+                    next[row.bssid] = (next[row.bssid].orEmpty() + row.rssiDbm).takeLast(16)
+                }
+                _rssiHistory.value = next
+            }
+        }
     }
 
     fun refreshEnvironment() {

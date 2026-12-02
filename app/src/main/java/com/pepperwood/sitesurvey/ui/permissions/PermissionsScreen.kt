@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -41,7 +42,7 @@ fun PermissionsScreen(contentPadding: PaddingValues) {
         if (Build.VERSION.SDK_INT >= 33) {
             add(Step(Manifest.permission.NEARBY_WIFI_DEVICES, "Nearby Wi-Fi devices", "Reads signal, channel, and BSSID for the Pepperwood access points. This is not used to estimate location; GPS does that."))
         }
-        add(Step(Manifest.permission.ACTIVITY_RECOGNITION, "Physical activity", "Later milestones count steps for indoor positioning. Requested now so a walk survey can use the step counter. Nothing is uploaded."))
+        add(Step(Manifest.permission.ACTIVITY_RECOGNITION, "Physical activity", "Optional. Walking mode can use a step counter later. Wheelchair mode does not. Nothing is uploaded."))
         if (Build.VERSION.SDK_INT >= 33) {
             add(Step(Manifest.permission.POST_NOTIFICATIONS, "Notifications", "The survey runs as a foreground service. The ongoing notification shows that logging is active and lets you stop it."))
         }
@@ -54,17 +55,21 @@ fun PermissionsScreen(contentPadding: PaddingValues) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Text("Permissions", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Pepperwood Survey stays on this phone. It has no analytics and no cloud account. A later milestone can run a throughput test only when you point it at an address on your LAN.",
+            "Stays on this phone. No analytics and no cloud account.",
             style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         steps.forEach { step ->
             val allowed = granted(context, step.permission).also { tick.let { } }
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(step.title, style = MaterialTheme.typography.titleMedium)
-                    Text(step.body)
-                    Text(if (allowed) "Allowed" else "Not allowed", color = if (allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text(step.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(if (allowed) "Allowed" else "Needed", color = if (allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
+                    }
+                    Text(step.body, style = MaterialTheme.typography.bodyMedium)
                     if (!allowed) {
                         Button(onClick = {
                             if (step.permission == Manifest.permission.ACCESS_FINE_LOCATION) {
@@ -72,7 +77,7 @@ fun PermissionsScreen(contentPadding: PaddingValues) {
                             } else {
                                 single.launch(step.permission)
                             }
-                        }) { Text("Allow") }
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Allow") }
                     }
                 }
             }
@@ -82,10 +87,10 @@ fun PermissionsScreen(contentPadding: PaddingValues) {
                 data = Uri.fromParts("package", context.packageName, null)
             }
             context.startActivity(intent)
-        }, modifier = Modifier.fillMaxWidth()) { Text("App settings") }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("App settings") }
         Button(onClick = {
             context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-        }, modifier = Modifier.fillMaxWidth()) { Text("Location services") }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Location services") }
     }
 }
 

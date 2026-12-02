@@ -4,23 +4,19 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,10 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -76,9 +71,9 @@ import kotlin.math.hypot
 
 enum class MapMode { MOVE, SCALE, ANCHOR, PINS }
 
-private data class ShownLayer(val id: String, val asset: String?, val title: String)
+internal data class ShownLayer(val id: String, val asset: String?, val title: String)
 
-private val layers = listOf(
+internal val layers = listOf(
     ShownLayer("floorplan", "maps/floorplan_marked.png", "Floor plan"),
     ShownLayer("floorplan_site", "maps/floorplan_site.png", "Site plan"),
     ShownLayer("satellite_close", "maps/satellite_close.jpg", "Yard"),
@@ -94,6 +89,14 @@ fun MapScreen(contentPadding: androidx.compose.foundation.layout.PaddingValues) 
     val ui by vm.ui.collectAsState()
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
+    var fitted by remember { mutableStateOf(false) }
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
+        initialValue = 0.75f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
+        label = "pulse",
+    )
+    androidx.compose.runtime.LaunchedEffect(ui.bitmap) { fitted = false }
     var distanceText by remember { mutableStateOf("5") }
     var askDistance by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -115,38 +118,33 @@ fun MapScreen(contentPadding: androidx.compose.foundation.layout.PaddingValues) 
             dismissButton = { TextButton(onClick = { askDistance = false }) { Text("Cancel") } },
         )
     }
-    Column(Modifier.fillMaxSize().padding(contentPadding)) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            layers.forEach { layer ->
-                FilterChip(
-                    selected = ui.shown == layer.id || (layer.id == "floorplan_site" && ui.shown == "floorplan_site"),
-                    onClick = { vm.show(layer.id) },
-                    label = { Text(layer.title) },
-                )
-            }
-        }
-        Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MapMode.entries.forEach { mode ->
-                FilterChip(selected = ui.mode == mode, onClick = { vm.setMode(mode) }, label = { Text(mode.name.lowercase()) })
-            }
-            TextButton(onClick = { picker.launch("image/*") }) { Text("Import") }
-        }
-        Text(
-            ui.caption,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-        )
+    MapChrome(
+        caption = ui.caption,
+        shown = ui.shown,
+        mode = ui.mode,
+        calibrating = ui.calibrating,
+        onLayer = vm::show,
+        onMode = vm::setMode,
+        onImport = { picker.launch("image/*") },
+        onHere = vm::armHere,
+        modifier = Modifier.fillMaxSize().padding(contentPadding),
+    ) {
         Canvas(
             Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .matchParentSize()
+                .onSizeChanged { size ->
+                    val image = ui.bitmap ?: return@onSizeChanged
+                    if (!fitted && image.width > 0 && image.height > 0 && size.width > 0) {
+                        val fit = minOf(size.width / image.width.toFloat(), size.height / image.height.toFloat())
+                        zoom = fit
+                        pan = Offset((size.width - image.width * fit) / 2f, (size.height - image.height * fit) / 2f)
+                        fitted = true
+                    }
+                }
                 .pointerInput(ui.mode, ui.bitmap) {
                     if (ui.mode == MapMode.MOVE) {
                         detectTransformGestures { _, panChange, zoomChange, _ ->
-                            zoom = (zoom * zoomChange).coerceIn(0.4f, 6f)
+                            zoom = (zoom * zoomChange).coerceIn(0.05f, 8f)
                             pan += panChange
                         }
                     }
@@ -178,30 +176,11 @@ fun MapScreen(contentPadding: androidx.compose.foundation.layout.PaddingValues) 
                     }
                 },
         ) {
-            val bitmap = ui.bitmap ?: return@Canvas
             drawContext.canvas.save()
             drawContext.canvas.translate(pan.x, pan.y)
             drawContext.canvas.scale(zoom, zoom)
-            drawImage(bitmap)
-            ui.here?.let { here ->
-                drawCircle(Color(0x553498DB), radius = here.radiusPx, center = Offset(here.x, here.y))
-                drawCircle(Color(0xFF1565C0), radius = 8f, center = Offset(here.x, here.y))
-            }
-            ui.pins.forEach { pin ->
-                drawCircle(Color(0xFFC62828), radius = 7f, center = Offset(pin.x, pin.y))
-                drawCircle(Color.White, radius = 7f, center = Offset(pin.x, pin.y), style = Stroke(width = 2f))
-            }
-            ui.scaleMarks.forEach { mark ->
-                drawCircle(Color(0xFF2E7D32), radius = 6f, center = Offset(mark.x.toFloat(), mark.y.toFloat()))
-            }
+            drawSurveyMapContent(ui.bitmap, ui.pins, ui.here, ui.scaleMarks, pulse)
             drawContext.canvas.restore()
-        }
-        Button(
-            onClick = vm::armHere,
-            enabled = !ui.calibrating,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(12.dp),
-        ) {
-            Text(if (ui.calibrating) "Hold still" else "I'm here")
         }
     }
 }
@@ -224,7 +203,7 @@ private fun toImage(offset: Offset, pan: Offset, zoom: Float): ImagePoint? {
     return ImagePoint(((offset.x - pan.x) / zoom).toDouble(), ((offset.y - pan.y) / zoom).toDouble())
 }
 
-data class Pin(val id: Long, val x: Float, val y: Float)
+data class Pin(val id: Long, val x: Float, val y: Float, val name: String = "")
 data class Here(val x: Float, val y: Float, val radiusPx: Float)
 
 data class MapUi(
@@ -525,16 +504,16 @@ class MapViewModel(private val app: SurveyApplication) : ViewModel() {
         if (onFloor) {
             val x = ap.imageX
             val y = ap.imageY
-            if (x != null && y != null) return Pin(ap.id, x.toFloat(), y.toFloat())
+            if (x != null && y != null) return Pin(ap.id, x.toFloat(), y.toFloat(), ap.name)
             if (scale != null && ap.xM != null && ap.yM != null) {
                 val pixel = scale.toImage(PlanPoint(ap.xM, ap.yM))
-                return Pin(ap.id, pixel.x.toFloat(), pixel.y.toFloat())
+                return Pin(ap.id, pixel.x.toFloat(), pixel.y.toFloat(), ap.name)
             }
             return null
         }
         if (scale == null || floorGeo == null || imageGeo == null || ap.xM == null || ap.yM == null) return null
         val pixel = imageGeo.toImage(floorGeo.toLatLon(PlanPoint(ap.xM, ap.yM)))
-        return Pin(ap.id, pixel.x.toFloat(), pixel.y.toFloat())
+        return Pin(ap.id, pixel.x.toFloat(), pixel.y.toFloat(), ap.name)
     }
 
     private fun hereDot(

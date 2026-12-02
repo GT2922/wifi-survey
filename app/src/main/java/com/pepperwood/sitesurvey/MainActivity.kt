@@ -16,7 +16,8 @@ class MainActivity : ComponentActivity() {
         val container = (application as SurveyApplication).container
         setContent {
             val mode by container.themeStore.mode.collectAsState()
-            PepperwoodTheme(mode) {
+            val dynamic by container.themeStore.dynamicColor.collectAsState()
+            PepperwoodTheme(mode, dynamic) {
                 SurveyApp(container)
             }
         }
