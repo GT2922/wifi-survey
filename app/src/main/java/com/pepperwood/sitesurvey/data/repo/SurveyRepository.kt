@@ -3,6 +3,8 @@ package com.pepperwood.sitesurvey.data.repo
 import android.content.Context
 import com.pepperwood.sitesurvey.BuildConfig
 import com.pepperwood.sitesurvey.data.db.ApRegistryEntity
+import com.pepperwood.sitesurvey.data.db.GeoAnchorEntity
+import com.pepperwood.sitesurvey.data.db.MapLayerEntity
 import com.pepperwood.sitesurvey.data.db.RttMeasurementEntity
 import com.pepperwood.sitesurvey.data.db.RunEntity
 import com.pepperwood.sitesurvey.data.db.RunSummary
@@ -48,13 +50,109 @@ class SurveyRepository(
     private val rtt = database.rtt()
     private val models = database.models()
     private val captures = database.captures()
+    private val maps = database.maps()
 
     @Volatile
     private var cachedDocument: ApRegistryDocument? = null
 
     suspend fun seedIfEmpty() = withContext(Dispatchers.IO) {
-        if (aps.count() > 0) return@withContext
-        aps.insertAll(document().accessPoints.map { it.toEntity() })
+        if (aps.count() == 0) {
+            aps.insertAll(document().accessPoints.map { it.toEntity() })
+        }
+        ensureFloorplanFrame()
+    }
+
+    suspend fun ensureFloorplanFrame() = withContext(Dispatchers.IO) {
+        if (maps.layer(FLOORPLAN_LAYER) != null) return@withContext
+        maps.upsertLayer(
+            MapLayerEntity(
+                id = FLOORPLAN_LAYER,
+                metresPerPixel = 5.0 / 162.0,
+                scaleAx = 29.0,
+                scaleAy = 833.0,
+                scaleBx = 191.0,
+                scaleBy = 833.0,
+                scaleDistanceM = 5.0,
+                imageWidth = 1434,
+                imageHeight = 1014,
+            ),
+        )
+    }
+
+    fun observeLayers(): Flow<List<MapLayerEntity>> = maps.observeLayers()
+
+    fun observeAnchors(layerId: String): Flow<List<GeoAnchorEntity>> = maps.observeAnchors(layerId)
+
+    suspend fun saveScale(layerId: String, ax: Double, ay: Double, bx: Double, by: Double, distanceM: Double, width: Int, height: Int) =
+        withContext(Dispatchers.IO) {
+            val existing = maps.layer(layerId)
+            val metres = com.pepperwood.sitesurvey.domain.map.metresPerPixel(
+                com.pepperwood.sitesurvey.domain.map.ImagePoint(ax, ay),
+                com.pepperwood.sitesurvey.domain.map.ImagePoint(bx, by),
+                distanceM,
+            )
+            maps.upsertLayer(
+                MapLayerEntity(
+                    id = layerId,
+                    metresPerPixel = metres,
+                    scaleAx = ax,
+                    scaleAy = ay,
+                    scaleBx = bx,
+                    scaleBy = by,
+                    scaleDistanceM = distanceM,
+                    imageWidth = width,
+                    imageHeight = height,
+                    importPath = existing?.importPath,
+                ),
+            )
+            if (layerId == FLOORPLAN_LAYER) {
+                aps.list().forEach { ap ->
+                    val ix = ap.imageX ?: return@forEach
+                    val iy = ap.imageY ?: return@forEach
+                    aps.updatePosition(
+                        id = ap.id,
+                        xM = ix * metres,
+                        yM = (height - iy) * metres,
+                        imageX = ix,
+                        imageY = iy,
+                        approximate = false,
+                    )
+                }
+            }
+        }
+
+    suspend fun addAnchor(layerId: String, imageX: Double, imageY: Double, lat: Double, lon: Double) =
+        withContext(Dispatchers.IO) {
+            maps.insertAnchor(
+                GeoAnchorEntity(layerId = layerId, imageX = imageX, imageY = imageY, lat = lat, lon = lon),
+            )
+        }
+
+    suspend fun deleteAnchor(id: Long) = withContext(Dispatchers.IO) { maps.deleteAnchor(id) }
+
+    suspend fun moveAp(id: Long, imageX: Double, imageY: Double, width: Int, height: Int, metresPerPixel: Double?) =
+        withContext(Dispatchers.IO) {
+            val xM = metresPerPixel?.let { imageX * it }
+            val yM = metresPerPixel?.let { (height - imageY) * it }
+            aps.updatePosition(id, xM, yM, imageX, imageY, approximate = metresPerPixel == null)
+        }
+
+    suspend fun setImport(path: String, width: Int, height: Int) = withContext(Dispatchers.IO) {
+        val existing = maps.layer(IMPORT_LAYER)
+        maps.upsertLayer(
+            (existing ?: MapLayerEntity(id = IMPORT_LAYER)).copy(
+                importPath = path,
+                imageWidth = width,
+                imageHeight = height,
+            ),
+        )
+    }
+
+    fun observeRecentRtt(): Flow<List<RttMeasurementEntity>> = rtt.observeRecentAccepted(16)
+
+    companion object {
+        const val FLOORPLAN_LAYER = "floorplan"
+        const val IMPORT_LAYER = "import"
     }
 
     suspend fun restoreMissingSeed() = withContext(Dispatchers.IO) {
@@ -297,6 +395,8 @@ private fun SeededAp.toEntity() = ApRegistryEntity(
     zM = zM,
     xM = xM,
     yM = yM,
+    imageX = imageX,
+    imageY = imageY,
     lat = lat,
     lon = lon,
     mount = mount,

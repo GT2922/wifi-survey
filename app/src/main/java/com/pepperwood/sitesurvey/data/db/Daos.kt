@@ -124,6 +124,42 @@ interface ApDao {
 
     @Query("DELETE FROM ap_registry WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query(
+        """
+        UPDATE ap_registry
+        SET x_m = :xM, y_m = :yM, image_x = :imageX, image_y = :imageY, xy_approximate = :approximate
+        WHERE id = :id
+        """,
+    )
+    suspend fun updatePosition(id: Long, xM: Double?, yM: Double?, imageX: Double?, imageY: Double?, approximate: Boolean)
+}
+
+@Dao
+interface MapDao {
+    @Query("SELECT * FROM map_layers")
+    fun observeLayers(): Flow<List<MapLayerEntity>>
+
+    @Query("SELECT * FROM map_layers WHERE id = :id")
+    suspend fun layer(id: String): MapLayerEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLayer(layer: MapLayerEntity)
+
+    @Query("SELECT * FROM geo_anchors WHERE layer_id = :layerId ORDER BY id ASC")
+    fun observeAnchors(layerId: String): Flow<List<GeoAnchorEntity>>
+
+    @Query("SELECT * FROM geo_anchors WHERE layer_id = :layerId ORDER BY id ASC")
+    suspend fun anchors(layerId: String): List<GeoAnchorEntity>
+
+    @Insert
+    suspend fun insertAnchor(anchor: GeoAnchorEntity): Long
+
+    @Query("DELETE FROM geo_anchors WHERE id = :id")
+    suspend fun deleteAnchor(id: Long)
+
+    @Query("DELETE FROM geo_anchors WHERE layer_id = :layerId")
+    suspend fun clearAnchors(layerId: String)
 }
 
 @Dao
@@ -139,6 +175,16 @@ interface RttDao {
         """,
     )
     fun observeSession(labSession: String): Flow<List<RttMeasurementEntity>>
+
+    @Query(
+        """
+        SELECT * FROM rtt_measurements
+        WHERE filter_accepted = 1
+        ORDER BY timestamp_epoch_ms DESC
+        LIMIT :limit
+        """,
+    )
+    fun observeRecentAccepted(limit: Int): Flow<List<RttMeasurementEntity>>
 }
 
 @Dao

@@ -136,6 +136,8 @@ data class ApRegistryEntity(
     @ColumnInfo(name = "z_m") val zM: Double,
     @ColumnInfo(name = "x_m") val xM: Double?,
     @ColumnInfo(name = "y_m") val yM: Double?,
+    @ColumnInfo(name = "image_x") val imageX: Double? = null,
+    @ColumnInfo(name = "image_y") val imageY: Double? = null,
     val lat: Double? = null,
     val lon: Double? = null,
     val mount: String,
@@ -208,4 +210,32 @@ data class RttCaptureEntity(
     val successes: Int,
     @ColumnInfo(name = "phone_height_m") val phoneHeightM: Double,
     @ColumnInfo(name = "created_at_epoch_ms") val createdAtEpochMs: Long,
+)
+
+@Entity(tableName = "map_layers")
+data class MapLayerEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "metres_per_pixel") val metresPerPixel: Double? = null,
+    @ColumnInfo(name = "scale_ax") val scaleAx: Double? = null,
+    @ColumnInfo(name = "scale_ay") val scaleAy: Double? = null,
+    @ColumnInfo(name = "scale_bx") val scaleBx: Double? = null,
+    @ColumnInfo(name = "scale_by") val scaleBy: Double? = null,
+    @ColumnInfo(name = "scale_distance_m") val scaleDistanceM: Double? = null,
+    @ColumnInfo(name = "image_width") val imageWidth: Int = 0,
+    @ColumnInfo(name = "image_height") val imageHeight: Int = 0,
+    @ColumnInfo(name = "import_path") val importPath: String? = null,
+)
+
+@Entity(
+    tableName = "geo_anchors",
+    indices = [Index("layer_id")],
+)
+data class GeoAnchorEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "layer_id") val layerId: String,
+    @ColumnInfo(name = "image_x") val imageX: Double,
+    @ColumnInfo(name = "image_y") val imageY: Double,
+    val lat: Double,
+    val lon: Double,
+    val label: String = "",
 )

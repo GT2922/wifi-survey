@@ -64,6 +64,13 @@ sealed interface FilterMeasurement {
         val lon: Double,
         val sigmaM: Double,
     ) : FilterMeasurement
+
+    /** GPS already projected into the floor-plan metre frame. */
+    data class PlanGps(
+        val x: Double,
+        val y: Double,
+        val sigmaM: Double,
+    ) : FilterMeasurement
 }
 
 data class FilterEstimate(
@@ -172,13 +179,18 @@ class ParticleFilter(initial: List<Particle>) {
 
     fun update(measurements: List<FilterMeasurement>, anchors: Map<String, ApAnchor>) {
         val ranges = measurements.filterIsInstance<FilterMeasurement.Rtt>()
-        if (ranges.isEmpty() || particles.isEmpty()) return
+        val gpsFixes = measurements.filterIsInstance<FilterMeasurement.PlanGps>()
+        if ((ranges.isEmpty() && gpsFixes.isEmpty()) || particles.isEmpty()) return
         val logged = particles.map { particle ->
             var logWeight = ln(particle.weight.coerceAtLeast(1e-300))
             for (range in ranges) {
                 val anchor = anchors[range.bssid] ?: continue
                 val predicted = slantRangeM(particle.x, particle.y, particle.z, anchor)
                 logWeight += gaussianLogLikelihood(predicted, range.distanceM, range.sigmaM)
+            }
+            for (gps in gpsFixes) {
+                val horizontal = hypot(particle.x - gps.x, particle.y - gps.y)
+                logWeight += gaussianLogLikelihood(horizontal, 0.0, gps.sigmaM)
             }
             logWeight
         }

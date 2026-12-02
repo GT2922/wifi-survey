@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -34,6 +35,7 @@ import androidx.navigation.navArgument
 import com.pepperwood.sitesurvey.AppContainer
 import kotlinx.coroutines.launch
 import com.pepperwood.sitesurvey.ui.ap.ApScreen
+import com.pepperwood.sitesurvey.ui.map.MapScreen
 import com.pepperwood.sitesurvey.ui.permissions.PermissionsScreen
 import com.pepperwood.sitesurvey.ui.rtt.RttScreen
 import com.pepperwood.sitesurvey.ui.runs.RunDetailScreen
@@ -43,6 +45,7 @@ import com.pepperwood.sitesurvey.ui.theme.ThemeMode
 
 private object Routes {
     const val SURVEY = "survey"
+    const val MAP = "map"
     const val RTT = "rtt"
     const val RUNS = "runs"
     const val RUN = "runs/{runId}"
@@ -59,9 +62,10 @@ fun SurveyApp(container: AppContainer) {
     val snackbar = remember { SnackbarHostState() }
     val tabs = listOf(
         Tab(Routes.SURVEY, "Survey", Icons.Filled.Home),
+        Tab(Routes.MAP, "Map", Icons.Filled.Place),
         Tab(Routes.RTT, "RTT", Icons.Filled.Settings),
         Tab(Routes.RUNS, "Runs", Icons.Filled.Info),
-        Tab(Routes.APS, "APs", Icons.Filled.Place),
+        Tab(Routes.APS, "APs", Icons.Filled.Edit),
     )
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
@@ -108,6 +112,7 @@ fun SurveyApp(container: AppContainer) {
         },
     ) { padding ->
         NavHost(nav, startDestination = Routes.SURVEY, modifier = Modifier.padding()) {
+            composable(Routes.MAP) { MapScreen(padding) }
             composable(Routes.SURVEY) {
                 SurveyScreen(
                     contentPadding = padding,

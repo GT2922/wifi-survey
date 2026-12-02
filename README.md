@@ -54,6 +54,14 @@ The Release workflow expects these GitHub Actions secrets and does not print the
 - `WIFI_SURVEY_KEY_ALIAS`
 - `WIFI_SURVEY_KEY_PASSWORD`
 
-## What this milestone does not do
+## Map
 
-Map layers, two-point scale, georeferencing, heat maps, step detection, and throughput tests come later. The particle filter consumes gated 802.11mc ranges, but a walk does not draw a position on the floor plan yet.
+The Map tab shows the marked floor plan, the floor plan with the site plan, a close satellite view, and a wide satellite view. Import adds another image from the phone. The satellite files are cropped out of the Maps chrome and stored as JPEG.
+
+The floor plan starts scaled from the printed 0–5 m bar (162 px on the cropped image). Choose **scale**, tap two points, and enter the metres to replace that. Pins start on the red X marks and can be dragged in **pins** mode. Heights stay 2.4 m for the ceiling APs and 1.7 m for the outdoor garage AP.
+
+**anchor** stores the current GPS fix on the layer you are viewing. Two or more anchors fit a similarity from that image to WGS84. Floor-plan anchors and satellite anchors then share a datum, so the pins and the blue dot can be drawn on either layer. The dot is the particle filter with gated 802.11mc ranges and GPS. The circle is the horizontal uncertainty. The phone height used there is 1.0 m.
+
+## Later
+
+Heat maps, step-and-heading dead reckoning, and the LAN throughput test are not in this build. The dot does not use the pedometer yet.
