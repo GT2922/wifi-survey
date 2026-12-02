@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -72,7 +73,9 @@ fun RttScreen(contentPadding: PaddingValues) {
     val busy by vm.busy.collectAsState()
     val status by vm.status.collectAsState()
     var repeats by remember { mutableIntStateOf(8) }
-    var phoneHeight by remember { mutableStateOf("0.9") }
+    var phoneHeight by remember {
+        mutableStateOf(String.format(java.util.Locale.US, "%.1f", app.container.settings.phoneHeightM))
+    }
     var horizontal by remember { mutableStateOf("0") }
     val hardware = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_RTT) }
     val available = remember {
@@ -87,7 +90,7 @@ fun RttScreen(contentPadding: PaddingValues) {
         Text("RTT lab", style = MaterialTheme.typography.titleLarge)
         Text(if (hardware) "Wi-Fi RTT hardware is present." else "This phone reports no Wi-Fi RTT hardware.")
         Text(if (available) "Ranging is available now." else "Ranging is not available. Wi-Fi may be off.")
-        Text("Prior is range_true = 1.0 × measured − 2.4 m. Two gated captures at different distances refit a and b. Truth is the 3D slant (AP z and phone height, default 0.9 m seated). Bursts with fewer than 4 successes or SD above 1 m are dropped.")
+        Text("Prior is range_true = 1.0 × measured − 2.4 m. Two gated captures at different distances refit a and b. Truth is the 3D slant (AP z and phone height, default 0.8 m seated). Bursts with fewer than 4 successes or SD above 1 m are dropped.")
         status?.let { Text(it) }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -123,7 +126,15 @@ fun RttScreen(contentPadding: PaddingValues) {
                 }
             }
         }
-        OutlinedTextField(phoneHeight, { phoneHeight = it }, label = { Text("Phone height (m)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            phoneHeight,
+            {
+                phoneHeight = it
+                it.toDoubleOrNull()?.let { metres -> app.container.settings.setPhoneHeight(metres) }
+            },
+            label = { Text("Phone height (m)") },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+        )
         OutlinedTextField(horizontal, { horizontal = it }, label = { Text("Horizontal distance to AP (m)") }, modifier = Modifier.fillMaxWidth())
         Button(
             onClick = {

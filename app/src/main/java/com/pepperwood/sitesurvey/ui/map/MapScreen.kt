@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -48,6 +50,9 @@ import com.pepperwood.sitesurvey.data.db.GeoAnchorEntity
 import com.pepperwood.sitesurvey.data.db.MapLayerEntity
 import com.pepperwood.sitesurvey.data.db.RttMeasurementEntity
 import com.pepperwood.sitesurvey.data.location.LocationReader
+import com.pepperwood.sitesurvey.data.rtt.RttRanger
+import com.pepperwood.sitesurvey.data.wifi.ScanCycle
+import com.pepperwood.sitesurvey.data.wifi.WifiScanClient
 import com.pepperwood.sitesurvey.data.repo.SurveyRepository
 import com.pepperwood.sitesurvey.domain.map.GeoAnchor
 import com.pepperwood.sitesurvey.domain.map.ImageAnchor
@@ -136,7 +141,8 @@ fun MapScreen(contentPadding: androidx.compose.foundation.layout.PaddingValues) 
         )
         Canvas(
             Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
                 .pointerInput(ui.mode, ui.bitmap) {
                     if (ui.mode == MapMode.MOVE) {
                         detectTransformGestures { _, panChange, zoomChange, _ ->
@@ -145,8 +151,13 @@ fun MapScreen(contentPadding: androidx.compose.foundation.layout.PaddingValues) 
                         }
                     }
                 }
-                .pointerInput(ui.mode, ui.bitmap, zoom, pan) {
-                    if (ui.mode == MapMode.SCALE || ui.mode == MapMode.ANCHOR) {
+                .pointerInput(ui.mode, ui.waitingForSpot, ui.bitmap, zoom, pan) {
+                    if (ui.waitingForSpot) {
+                        detectTapGestures { offset ->
+                            val image = toImage(offset, pan, zoom) ?: return@detectTapGestures
+                            vm.tapHere(image.x, image.y, context)
+                        }
+                    } else if (ui.mode == MapMode.SCALE || ui.mode == MapMode.ANCHOR) {
                         detectTapGestures { offset ->
                             val image = toImage(offset, pan, zoom) ?: return@detectTapGestures
                             if (ui.mode == MapMode.SCALE) vm.tapScale(image.x, image.y) { askDistance = true }
@@ -185,6 +196,26 @@ fun MapScreen(contentPadding: androidx.compose.foundation.layout.PaddingValues) 
             }
             drawContext.canvas.restore()
         }
+        Button(
+            onClick = vm::armHere,
+            enabled = !ui.calibrating,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(12.dp),
+        ) {
+            Text(if (ui.calibrating) "Hold still" else "I'm here")
+        }
+    }
+}
+
+private fun signalDone(context: android.content.Context) {
+    val vibrator = if (android.os.Build.VERSION.SDK_INT >= 31) {
+        context.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        context.getSystemService(android.os.Vibrator::class.java)
+    }
+    vibrator?.vibrate(android.os.VibrationEffect.createOneShot(300, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+    android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 100).apply {
+        startTone(android.media.ToneGenerator.TONE_PROP_ACK, 400)
     }
 }
 
@@ -204,11 +235,17 @@ data class MapUi(
     val here: Here? = null,
     val scaleMarks: List<ImagePoint> = emptyList(),
     val caption: String = "",
+    val waitingForSpot: Boolean = false,
+    val calibrating: Boolean = false,
 )
 
 class MapViewModel(private val app: SurveyApplication) : ViewModel() {
     private val repository = app.container.repository
     private val location = LocationReader(app)
+    private val scanner = WifiScanClient(app)
+    private val ranger = RttRanger(app)
+    private val waitingForSpot = MutableStateFlow(false)
+    private val calibrating = MutableStateFlow(false)
     private val shown = MutableStateFlow("floorplan")
     private val mode = MutableStateFlow(MapMode.MOVE)
     private val bitmap = MutableStateFlow<androidx.compose.ui.graphics.ImageBitmap?>(null)
@@ -268,6 +305,93 @@ class MapViewModel(private val app: SurveyApplication) : ViewModel() {
             scaleTap.value = null
             pendingScale = null
         }
+    }
+
+    fun armHere() {
+        waitingForSpot.value = true
+        ui.value = ui.value.copy(
+            waitingForSpot = true,
+            caption = "Stop. Tap your spot on the map. You do not need to be under an access point.",
+        )
+    }
+
+    fun tapHere(x: Double, y: Double, context: android.content.Context) {
+        if (!waitingForSpot.value || calibrating.value) return
+        waitingForSpot.value = false
+        ui.value = ui.value.copy(waitingForSpot = false)
+        viewModelScope.launch { captureHere(x, y, context) }
+    }
+
+    private suspend fun captureHere(x: Double, y: Double, context: android.content.Context) {
+        val settings = app.container.settings
+        val floor = app.container.database.maps().layer(SurveyRepository.FLOORPLAN_LAYER)
+        val metres = floor?.metresPerPixel
+        val height = floor?.imageHeight ?: 0
+        if (metres == null || height <= 0) {
+            ui.value = ui.value.copy(caption = "Set the floor-plan scale before calibrating.")
+            return
+        }
+        val scale = PlanScale(metres, floor.imageWidth.toDouble(), height.toDouble())
+        val plan = scale.toPlan(ImagePoint(x, y))
+        val phoneZ = settings.phoneHeightM
+        val aps = app.container.database.aps().list()
+        val targets = aps.filter { it.xM != null && it.yM != null }
+        if (targets.isEmpty()) {
+            ui.value = ui.value.copy(caption = "Access points need map positions before a slant can be computed.")
+            return
+        }
+        calibrating.value = true
+        ui.value = ui.value.copy(calibrating = true, caption = "Hold still.")
+        val seconds = if (settings.handsFree) settings.handsFreeSeconds else 0
+        val deadline = System.currentTimeMillis() + seconds * 1000L
+        val samples = mutableMapOf<String, MutableList<Int>>()
+        val names = mutableMapOf<String, String?>()
+        do {
+            val remaining = ((deadline - System.currentTimeMillis()) / 1000L).coerceAtLeast(0)
+            ui.value = ui.value.copy(caption = if (seconds == 0) "Measuring." else "Hold still… ${remaining}s")
+            val fresh = when (val cycle = scanner.scan()) {
+                is ScanCycle.Fresh -> cycle.readings.filter { it.raw.is80211mcResponder }
+                else -> emptyList()
+            }
+            if (fresh.isNotEmpty()) {
+                val attempts = ranger.range(fresh.map { it.platform }, oneSided = false)
+                attempts.forEach { attempt ->
+                    if (attempt.success && !attempt.oneSided && attempt.distanceMm != null) {
+                        samples.getOrPut(attempt.bssid) { mutableListOf() }.add(attempt.distanceMm)
+                        names[attempt.bssid] = attempt.apName
+                    }
+                }
+            }
+        } while (settings.handsFree && System.currentTimeMillis() < deadline)
+        var saved = 0
+        samples.forEach { (bssid, distances) ->
+            val mean = distances.average()
+            val std = if (distances.size >= 2) {
+                val variance = distances.sumOf { (it - mean) * (it - mean) } / (distances.size - 1)
+                kotlin.math.sqrt(variance) / 1000.0
+            } else {
+                null
+            }
+            val ap = targets.firstOrNull { bssid in listOfNotNull(it.bssid1, it.bssid2, it.bssid3).map { raw -> raw.lowercase() } }
+                ?: return@forEach
+            val truth = RttCalibration.trueSlantFromPlan(plan.x, plan.y, phoneZ, ap.xM!!, ap.yM!!, ap.zM)
+            val fitted = repository.recordRttCapture(
+                bssid = bssid,
+                apName = names[bssid] ?: ap.name,
+                measuredM = mean / 1000.0,
+                trueSlantM = truth,
+                stdDevM = std ?: Double.MAX_VALUE,
+                successes = distances.size,
+                phoneHeightM = phoneZ,
+            )
+            if (fitted != null) saved += 1
+        }
+        signalDone(context)
+        calibrating.value = false
+        ui.value = ui.value.copy(
+            calibrating = false,
+            caption = "Done. Saved $saved capture${if (saved == 1) "" else "s"} from this spot.",
+        )
     }
 
     fun tapAnchor(x: Double, y: Double) {
@@ -378,7 +502,17 @@ class MapViewModel(private val app: SurveyApplication) : ViewModel() {
             if (floorGeo == null) append("Add two anchors on the floor plan to place GPS. ")
             here?.let { append("You are here, uncertainty drawn in blue.") }
         }
-        ui.value = MapUi(inputs.shown, inputs.mode, image, pins, here, marks, caption)
+        ui.value = MapUi(
+            inputs.shown,
+            inputs.mode,
+            image,
+            pins,
+            here,
+            marks,
+            caption,
+            waitingForSpot.value,
+            calibrating.value,
+        )
     }
 
     private fun pinFor(
@@ -411,7 +545,7 @@ class MapViewModel(private val app: SurveyApplication) : ViewModel() {
         aps: List<ApRegistryEntity>,
     ): Here? {
         if (scale == null) return null
-        val phoneZ = RttCalibration.DEFAULT_PHONE_HEIGHT_M
+        val phoneZ = app.container.settings.phoneHeightM
         val anchors = aps.flatMap { ap ->
             if (ap.xM == null || ap.yM == null) emptyList()
             else listOfNotNull(ap.bssid1, ap.bssid2, ap.bssid3).mapNotNull { raw ->
@@ -465,6 +599,8 @@ class MapViewModel(private val app: SurveyApplication) : ViewModel() {
 
     override fun onCleared() {
         location.stop()
+        scanner.close()
+        ranger.close()
         super.onCleared()
     }
 

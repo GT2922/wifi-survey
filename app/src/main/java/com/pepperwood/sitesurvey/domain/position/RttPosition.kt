@@ -85,7 +85,7 @@ object RttCalibration {
     const val PRIOR_B_M = -2.4
     const val MIN_SUCCESSES_IN_BURST = 4
     const val MAX_STDDEV_M = 1.0
-    const val DEFAULT_PHONE_HEIGHT_M = 0.9
+    const val DEFAULT_PHONE_HEIGHT_M = 0.8
     const val PRIOR_SIGMA_FLOOR_M = 1.5
     const val FITTED_SIGMA_FLOOR_M = 0.4
 

@@ -40,6 +40,7 @@ import com.pepperwood.sitesurvey.ui.permissions.PermissionsScreen
 import com.pepperwood.sitesurvey.ui.rtt.RttScreen
 import com.pepperwood.sitesurvey.ui.runs.RunDetailScreen
 import com.pepperwood.sitesurvey.ui.runs.RunsScreen
+import com.pepperwood.sitesurvey.ui.settings.SettingsScreen
 import com.pepperwood.sitesurvey.ui.survey.SurveyScreen
 import com.pepperwood.sitesurvey.ui.theme.ThemeMode
 
@@ -51,6 +52,7 @@ private object Routes {
     const val RUN = "runs/{runId}"
     const val APS = "aps"
     const val PERMISSIONS = "permissions"
+    const val SETTINGS = "settings"
     fun run(id: Long) = "runs/$id"
 }
 
@@ -77,8 +79,15 @@ fun SurveyApp(container: AppContainer) {
             TopAppBar(
                 title = { Text("Pepperwood Survey") },
                 actions = {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.Settings, "Theme") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.Settings, "Settings") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Settings") },
+                            onClick = {
+                                menu = false
+                                nav.navigate(Routes.SETTINGS)
+                            },
+                        )
                         ThemeMode.entries.forEach { mode ->
                             DropdownMenuItem(
                                 text = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) },
@@ -136,6 +145,7 @@ fun SurveyApp(container: AppContainer) {
             }
             composable(Routes.APS) { ApScreen(padding) }
             composable(Routes.PERMISSIONS) { PermissionsScreen(padding) }
+            composable(Routes.SETTINGS) { SettingsScreen(padding) }
         }
     }
 }
