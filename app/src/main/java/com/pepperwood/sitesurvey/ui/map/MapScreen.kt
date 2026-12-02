@@ -58,6 +58,7 @@ import com.pepperwood.sitesurvey.domain.map.PlanScale
 import com.pepperwood.sitesurvey.domain.map.fitGeoFrame
 import com.pepperwood.sitesurvey.domain.map.fitImageGeoFrame
 import com.pepperwood.sitesurvey.domain.position.ApAnchor
+import com.pepperwood.sitesurvey.domain.position.RttCalibration
 import com.pepperwood.sitesurvey.domain.position.FilterMeasurement
 import com.pepperwood.sitesurvey.domain.position.Particle
 import com.pepperwood.sitesurvey.domain.position.ParticleFilter
@@ -410,7 +411,7 @@ class MapViewModel(private val app: SurveyApplication) : ViewModel() {
         aps: List<ApRegistryEntity>,
     ): Here? {
         if (scale == null) return null
-        val phoneZ = 1.0
+        val phoneZ = RttCalibration.DEFAULT_PHONE_HEIGHT_M
         val anchors = aps.flatMap { ap ->
             if (ap.xM == null || ap.yM == null) emptyList()
             else listOfNotNull(ap.bssid1, ap.bssid2, ap.bssid3).mapNotNull { raw ->

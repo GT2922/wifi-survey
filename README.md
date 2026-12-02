@@ -60,8 +60,10 @@ The Map tab shows the marked floor plan, the floor plan with the site plan, a cl
 
 The floor plan starts scaled from the printed 0–5 m bar (162 px on the cropped image). Choose **scale**, tap two points, and enter the metres to replace that. Pins start on the red X marks and can be dragged in **pins** mode. Heights stay 2.4 m for the ceiling APs and 1.7 m for the outdoor garage AP.
 
-**anchor** stores the current GPS fix on the layer you are viewing. Two or more anchors fit a similarity from that image to WGS84. Floor-plan anchors and satellite anchors then share a datum, so the pins and the blue dot can be drawn on either layer. The dot is the particle filter with gated 802.11mc ranges and GPS. The circle is the horizontal uncertainty. The phone height used there is 1.0 m.
+**anchor** stores the current GPS fix on the layer you are viewing. Two or more anchors fit a similarity from that image to WGS84. Floor-plan anchors and satellite anchors then share a datum, so the pins and the blue dot can be drawn on either layer. The dot is the particle filter with gated 802.11mc ranges and GPS. The circle is the horizontal uncertainty. Slant uses a phone height of 0.9 m (seated, phone in the hand or on a mount). Change it in the RTT lab field **Phone height (m)** before saving a calibration capture.
+
+The owner surveys from a wheelchair. Step detection is not the motion model. See [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Later
 
-Heat maps, step-and-heading dead reckoning, and the LAN throughput test are not in this build. The dot does not use the pedometer yet.
+Milestone 3 is heat maps (per AP and band, strongest AP, dead zone at −75 dBm) on the floor plan or satellite, plus fingerprint taps. Milestone 4 is the wheelchair motion model in [docs/DESIGN.md](docs/DESIGN.md): rotation-vector heading, accelerometer still/moving detection, and constant-velocity particles whose speed comes from RTT and fingerprint fixes. A step detector is an optional walking mode only. The LAN throughput test is also later. The dot does not use the pedometer.
