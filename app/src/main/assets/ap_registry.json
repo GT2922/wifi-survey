@@ -1,0 +1,82 @@
+{
+  "band_rule": "Band is derived from the scan frequency. It is never inferred from the SSID or from which MAC address is lower.",
+  "field_notes": "Pixel 8 Pro, Android 17, WifiRttScanX: 802.11mc was advertised by 60:32:b1:37:0f:bb (MDRAP1, 5 GHz), 60:32:b1:37:0f:a7 (MDRAP2, 5 GHz), 60:32:b1:37:0f:cf (MDRAP3, 5 GHz), and f6:a7:31:50:17:b6 (MDROAP1, 2.4 GHz). The indoor 2.4 GHz radios did not advertise it. Ranging distances are not verified yet. 66:32:b1:37:0f:cf is a locally administered virtual BSSID of MDRAP3 (empty SSID, 5180 MHz), not a fifth AP.",
+  "coordinate_frame": {
+    "origin": "Lower-left of the house on the floor-plan drawing",
+    "x": "Metres to the right on that drawing, toward the garage",
+    "y": "Metres up the drawing, toward the family room",
+    "z": "Metres above the floor",
+    "note": "x and y are metres on the cropped floor-plan image, using the printed 0–5 m scale bar (162 px). image_x and image_y are pixels of the red X on floorplan_marked.png. The in-app two-point scale replaces this."
+  },
+  "ssids": [
+    "Pepperwood 2.4G",
+    "Pepperwood 5G"
+  ],
+  "access_points": [
+    {
+      "name": "MDRAP1",
+      "model": "EAP225 v3",
+      "bssids": ["60:32:b1:37:0f:ba", "60:32:b1:37:0f:bb"],
+      "z_m": 2.4,
+      "x_m": 9.29,
+      "y_m": 14.475,
+      "image_x": 301,
+      "image_y": 545,
+      "mount": "ceiling",
+      "position_confirmed": true,
+      "xy_approximate": true,
+      "active": true,
+      "sort_order": 1,
+      "notes": "Hall outside Bed 3. Ceiling-mounted at about 2.4 m (2400 mm). WifiRttScanX saw 802.11mc on 60:32:b1:37:0f:bb (5 GHz). The 2.4 GHz radio did not advertise it. Band still comes from the scan frequency."
+    },
+    {
+      "name": "MDRAP2",
+      "model": "EAP225 v3",
+      "bssids": ["60:32:b1:37:0f:a6", "60:32:b1:37:0f:a7"],
+      "z_m": 2.4,
+      "x_m": 18.765,
+      "y_m": 21.914,
+      "image_x": 608,
+      "image_y": 304,
+      "mount": "ceiling",
+      "position_confirmed": true,
+      "xy_approximate": true,
+      "active": true,
+      "sort_order": 2,
+      "notes": "Owner confirmed: this is the red X between the master bedroom and the garage door. Ceiling-mounted at about 2.4 m (2400 mm). WifiRttScanX saw 802.11mc on 60:32:b1:37:0f:a7 (5 GHz). The 2.4 GHz radio did not advertise it."
+    },
+    {
+      "name": "MDRAP3",
+      "model": "EAP225 v3",
+      "bssids": ["60:32:b1:37:0f:ce", "60:32:b1:37:0f:cf"],
+      "alias_bssids": ["66:32:b1:37:0f:cf"],
+      "z_m": 2.4,
+      "x_m": 7.191,
+      "y_m": 22.315,
+      "image_x": 233,
+      "image_y": 291,
+      "mount": "ceiling",
+      "position_confirmed": true,
+      "xy_approximate": true,
+      "active": true,
+      "sort_order": 3,
+      "notes": "Dining/foyer wall. Ceiling-mounted at about 2.4 m (2400 mm). WifiRttScanX saw 802.11mc on 60:32:b1:37:0f:cf (5 GHz). 66:32:b1:37:0f:cf is a locally administered virtual BSSID of this AP (empty SSID on 5180 MHz) and is not a separate access point. The indoor 2.4 GHz radio did not advertise 802.11mc."
+    },
+    {
+      "name": "MDROAP1",
+      "model": "EAP610-Outdoor",
+      "bssids": ["f6:a7:31:50:17:b6", "f6:a7:31:50:17:b7"],
+      "z_m": 1.7,
+      "x_m": 27.068,
+      "y_m": 23.117,
+      "image_x": 877,
+      "image_y": 265,
+      "mount": "wall",
+      "position_confirmed": true,
+      "xy_approximate": true,
+      "active": true,
+      "sort_order": 4,
+      "notes": "Wall-mounted on the outside garage wall at about 1.7 m. Height stays editable until it is taped. WifiRttScanX saw 802.11mc on f6:a7:31:50:17:b6 (2.4 GHz)."
+    }
+  ]
+}
